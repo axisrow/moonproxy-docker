@@ -36,6 +36,9 @@ def migrate(database, folder=MIGRATIONS):
             if path.name != HISTORY:
                 apply_sql(db, path)
             db.execute("INSERT INTO schema_migrations (filename) VALUES (?)", (path.name,))
+        # Enabling enforcement does not validate rows written by other connections.
+        if db.execute("PRAGMA foreign_key_check").fetchone() is not None:
+            raise sqlite3.IntegrityError("foreign key violation, migration rolled back")
 
 
 if __name__ == "__main__":

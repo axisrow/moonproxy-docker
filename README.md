@@ -35,7 +35,9 @@ enable `PRAGMA foreign_keys = ON` before starting a transaction.
 Back up the database before upgrades. Keep applied files unchanged and add
 numbered SQL files such as `migrations/003_example.sql` without transaction
 commands. The runner bootstraps `schema_migrations` from 002, then records
-filenames and applies pending changes in one transaction. Run the offline tests
+filenames and applies pending changes in one transaction. Before committing,
+it checks all foreign keys, even on repeat runs. An orphaned usage log causes
+the migration to fail without deleting or reassigning the log. Run the offline tests
 with `python3 -m unittest discover -s tests -v`.
 
 ## Native Claude Code configuration

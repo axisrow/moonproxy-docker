@@ -54,6 +54,21 @@ class MigrationTests(unittest.TestCase):
                 f"EXPLAIN QUERY PLAN SELECT * FROM {table} WHERE {field} = ?", (1,))
             self.assertIn("SEARCH", plan.fetchone()[3])
 
+    def test_existing_orphan_rolls_back_pending_migration(self):
+        self.db.execute("PRAGMA foreign_keys = OFF")
+        with self.db:
+            self.db.execute("""INSERT INTO usage_logs (user_id, model, tokens_used, request_type)
+                               VALUES (42, 'synthetic', 1, 'test')""")
+        self.db.execute("PRAGMA foreign_keys = ON")
+        folder = shutil.copytree(MIGRATIONS, self.path.parent / "migrations")
+        (folder / "003_pending.sql").write_text("CREATE TABLE pending (id INTEGER);")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "foreign key"):
+            migrate(self.path, folder)
+        self.assertIsNone(self.db.execute(
+            "SELECT name FROM sqlite_master WHERE name='pending'").fetchone())
+        self.assertEqual(self.db.execute("SELECT count(*) FROM schema_migrations").fetchone(), (2,))
+        self.assertEqual(self.db.execute("SELECT user_id FROM usage_logs").fetchall(), [(42,)])
+
     def test_failed_migration_rolls_back(self):
         folder = shutil.copytree(MIGRATIONS, self.path.parent / "migrations")
         (folder / '003_failure.sql').write_text(
