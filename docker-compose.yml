@@ -32,3 +32,19 @@ services:
     ports:
       # Published to localhost only; reached externally via nginx, same as moonbridge.
       - "127.0.0.1:8081:8081"
+
+  auth-middleware:
+    profiles: ["multi-user"]
+    build:
+      context: .
+      dockerfile: auth_middleware/Dockerfile
+    depends_on:
+      - moonbridge
+    environment:
+      DATABASE_PATH: /app/data/users.db
+      # Empty until a tenant-aware bridge exists. CaptureAnthropic uses a shared key.
+      MOONBRIDGE_UPSTREAM: ${MOONBRIDGE_UPSTREAM:-}
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:9000:8000"
