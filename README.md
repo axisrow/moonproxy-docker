@@ -19,6 +19,27 @@ make health
 
 `./start.sh` performs the same guarded setup: it creates the local configuration template and refuses to start while the placeholder key remains.
 
+## Local SQLite migrations
+
+`make init` requires Python 3 with sqlite3 and creates `data/moonproxy.db` alongside
+the configuration setup. Use `make init-db` to initialize just the database or
+`make migrate` to apply pending changes. For an isolated database, run
+`python3 scripts/run_migration.py --db data/test.db`.
+
+This schema is scaffolding for multi-user support. The proxy and dashboard do
+not read it. Both `users.bearer_token` and `users.zai_api_key` accept reference IDs
+like `ref:token_42` and `ref:key_42`. Never store credentials, even with a prefix.
+The format check cannot verify what an ID represents. Every SQLite client must
+enable `PRAGMA foreign_keys = ON` before starting a transaction.
+
+Back up the database before upgrades. Keep applied files unchanged and add
+numbered SQL files such as `migrations/003_example.sql` without transaction
+commands. The runner bootstraps `schema_migrations` from 002, then records
+filenames and applies pending changes in one transaction. Before committing,
+it checks all foreign keys, even on repeat runs. An orphaned usage log causes
+the migration to fail without deleting or reassigning the log. Run the offline tests
+with `python3 -m unittest discover -s tests -v`.
+
 ## Native Claude Code configuration
 
 Configure the host that runs Claude Code, not the container.

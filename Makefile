@@ -1,11 +1,16 @@
-.PHONY: help init build up down restart logs ps health test shell clean
+.PHONY: help init init-db migrate build up down restart logs ps health test shell clean
 
 help: ## Показать справку
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
 
-init: ## Создать локальный конфиг из шаблона
+init: init-db ## Создать локальную базу и конфиг из шаблона
 	@mkdir -p config data logs trace
 	@if [ ! -f config/config.yml ]; then cp config/config.example.yml config/config.yml; echo "Создан config/config.yml; внесите Z.ai API key и затем запустите make up."; else echo "config/config.yml уже существует."; fi
+
+init-db: migrate ## Создать локальную базу SQLite
+
+migrate: ## Применить миграции SQLite
+	python3 scripts/run_migration.py
 
 build: ## Собрать Moon Bridge image
 	docker compose build
