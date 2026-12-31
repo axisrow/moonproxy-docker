@@ -26,7 +26,8 @@ class MigrationTests(unittest.TestCase):
                          [('test', 1)])
         self.assertEqual(self.db.execute(
             "SELECT filename FROM schema_migrations ORDER BY filename").fetchall(),
-            [('001_initial_schema.sql',), ('002_schema_migrations.sql',)])
+            [('001_initial_schema.sql',), ('002_schema_migrations.sql',),
+             ('003_billing_schema.sql',), ('004_add_views.sql',)])
 
     def test_references_and_unique_token(self):
         insert = "INSERT INTO users (username, bearer_token, zai_api_key) VALUES (?, ?, ?)"
@@ -61,20 +62,20 @@ class MigrationTests(unittest.TestCase):
                                VALUES (42, 'synthetic', 1, 'test')""")
         self.db.execute("PRAGMA foreign_keys = ON")
         folder = shutil.copytree(MIGRATIONS, self.path.parent / "migrations")
-        (folder / "003_pending.sql").write_text("CREATE TABLE pending (id INTEGER);")
+        (folder / "005_pending.sql").write_text("CREATE TABLE pending (id INTEGER);")
         with self.assertRaisesRegex(sqlite3.IntegrityError, "foreign key"):
             migrate(self.path, folder)
         self.assertIsNone(self.db.execute(
             "SELECT name FROM sqlite_master WHERE name='pending'").fetchone())
-        self.assertEqual(self.db.execute("SELECT count(*) FROM schema_migrations").fetchone(), (2,))
+        self.assertEqual(self.db.execute("SELECT count(*) FROM schema_migrations").fetchone(), (4,))
         self.assertEqual(self.db.execute("SELECT user_id FROM usage_logs").fetchall(), [(42,)])
 
     def test_failed_migration_rolls_back(self):
         folder = shutil.copytree(MIGRATIONS, self.path.parent / "migrations")
-        (folder / '003_failure.sql').write_text(
+        (folder / '005_failure.sql').write_text(
             "CREATE TABLE partial (id INTEGER); INSERT INTO missing VALUES (1);")
         with self.assertRaisesRegex(sqlite3.OperationalError, "missing"):
             migrate(self.path, folder)
         self.assertIsNone(self.db.execute(
             "SELECT name FROM sqlite_master WHERE name='partial'").fetchone())
-        self.assertEqual(self.db.execute("SELECT count(*) FROM schema_migrations").fetchone(), (2,))
+        self.assertEqual(self.db.execute("SELECT count(*) FROM schema_migrations").fetchone(), (4,))
